@@ -1,29 +1,30 @@
-# Use a lightweight Node.js image as the base image
-FROM node:16 AS build
 
-# Set the working directory
+# Stage 1: Build the React application
+FROM node:22-alpine AS build
+
 WORKDIR /app
 
-# Copy package.json and package-lock.json to the working directory
+# Copy dependency files
 COPY package*.json ./
 
-# Install dependencies
-RUN npm ci
+# Install all dependencies, including development dependencies
+RUN npm ci --include=dev
 
-# Copy the rest of the application code
+# Copy application source code
 COPY . .
 
-# Build the application for production
+# Build the production application
 RUN npm run build
 
-# # Use a lightweight web server to serve the built files
-# FROM nginx:alpine
 
-# # Copy the build files from the previous stage
-# COPY --from=build /app/build /usr/share/nginx/html
+# Stage 2: Serve the application using Nginx
+FROM nginx:alpine
 
-# Expose the port the app runs on
-EXPOSE 5173
+# Copy production build from the previous stage
+COPY --from=build /app/dist /usr/share/nginx/html
 
-# Start Nginx server
-CMD ["npm", "run", "dev"]
+# Expose HTTP port
+EXPOSE 80
+
+# Start Nginx
+CMD ["nginx", "-g", "daemon off;"]
